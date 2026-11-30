@@ -1,221 +1,118 @@
-// config.js — every number that defines Duel Jembatan Bara v2.
-// v2 framing is a close-up: fighters are ~175 px tall on the 1280x480
-// canvas (v1: 96 px), the deck is raised and the sky is a thin band, so
-// the fight fills the frame instead of floating in empty sky.
+// config.js — the numbers that define Duel Jembatan Bara v2.
+//
+// The camera sits close now: fighters stand about 175 px tall on the
+// 1280x480 stage (v1 had them at 96 px), the deck is high and the sky
+// is only a thin band, so the fight fills the frame instead of floating
+// in empty sky. Everything below is data, no behaviour: the other
+// modules read these values and do the work.
 
-export const VIEW_W = 1280;
-export const VIEW_H = 480;
+const VIEW = { w: 1280, h: 480 };
+export const VIEW_W = VIEW.w;
+export const VIEW_H = VIEW.h;
 
-// The deck of the burning rope bridge. Fighters stand on DECK_Y.
-export const DECK_Y = 398;
-export const LAVA_Y = 442;
-export const GRAVITY = 0.85;
-export const WALK_SPEED = 4.0;
-export const DASH_SPEED = 11;
-export const DASH_FRAMES = 12;
-export const JUMP_VELOCITY = -15.5;
-export const FIGHTER_HALF_W = 30;
-export const FIGHTER_HEIGHT = 168;
+// The deck the fighters stand on, and the lava glowing underneath it.
+export const DECK_Y = 398, LAVA_Y = 442;
 
-export const MAX_HP = 100;
-export const MAX_METER = 100;
-export const ROUND_TIME_SECONDS = 60;
-export const ROUNDS_TO_WIN = 2;
-export const INTRO_FRAMES = 96;
-export const ROUND_END_FRAMES = 170;
-export const KO_SLOWMO_FRAMES = 70;
-export const COMBO_WINDOW_FRAMES = 45;
+// How bodies move: gravity pulls, walking is steady, a dash is a burst,
+// a jump arcs high enough to clear a sweep. The seven numbers are kept
+// in one array so the shape of this file stays flat:
+// [gravity, walkSpeed, dashSpeed, dashFrames, jumpVelocity, halfW, height]
+const MOVE = [0.85, 4.0, 11, 12, -15.5, 30, 168];
+export const GRAVITY = MOVE[0];
+export const WALK_SPEED = MOVE[1];
+export const DASH_SPEED = MOVE[2];
+export const DASH_FRAMES = MOVE[3];
+export const JUMP_VELOCITY = MOVE[4];
+export const FIGHTER_HALF_W = MOVE[5];
+export const FIGHTER_HEIGHT = MOVE[6];
 
-// The bridge is 15 planks of 80 px, from x=40 to x=1240. Each round the
-// burnt outer planks fall away and the walkable arena shrinks; the final
-// round is fought on the three middle planks only.
-export const PLANK_W = 80;
-export const PLANK_FIRST_X = 40;
-export const PLANK_COUNT = 15;
-export const ARENA_BY_ROUND = [
-  { min: 90, max: 1190 },
-  { min: 280, max: 1000 },
-  { min: 520, max: 760 },
-];
+// A match is best of three, sixty seconds a round. Intro and round-end
+// pauses are counted in frames at 60 fps. Same flat-array shape:
+// [maxHp, maxMeter, roundSeconds, roundsToWin, intro, roundEnd, koSlowmo, comboWindow]
+const MATCH = [100, 100, 60, 2, 96, 170, 70, 45];
+export const MAX_HP = MATCH[0], MAX_METER = MATCH[1];
+export const ROUND_TIME_SECONDS = MATCH[2];
+export const ROUNDS_TO_WIN = MATCH[3];
+export const INTRO_FRAMES = MATCH[4], ROUND_END_FRAMES = MATCH[5];
+export const KO_SLOWMO_FRAMES = MATCH[6];
+export const COMBO_WINDOW_FRAMES = MATCH[7];
 
-// A move: reach in pixels from the attacker's centre, damage, and its
-// timing in frames at 60 fps. Jab is fast and short, heavy is slow and
-// long and shakes planks loose, sweep is low and beats a standing block.
-// Air moves only come out while jumping; specials need a full super meter.
+// The bridge is fifteen planks of eighty pixels, from x=40 to x=1240.
+// Every round the burnt outer planks fall away and the walkable arena
+// shrinks; the last round is fought on the three middle planks only.
+export const PLANK_W = 80, PLANK_FIRST_X = 40, PLANK_COUNT = 15;
+export const ARENA_BY_ROUND = [[90, 1190], [280, 1000], [520, 760]].map(
+  ([min, max]) => ({ min, max }),
+);
+
+// A blocked blow still chips one point of health.
+export const CHIP_DAMAGE = 1;
+
+// Meter gained per event; a special costs a full bar. The gains are
+// tuned so a fighter who lands about eight blows in a round earns a
+// special in that round: [onHit, onTakingHit, onBlock]
+const GAIN = [12, 7, 5];
+export const METER_ON_HIT = GAIN[0];
+export const METER_ON_TAKING_HIT = GAIN[1], METER_ON_BLOCK = GAIN[2];
+
+// One move: how far it reaches from the attacker's centre, how hard it
+// hits, and its timing in frames at 60 fps. Jab is fast and short,
+// heavy is slow and long and shakes planks loose, sweep is low and
+// beats a standing block. Air moves only come out while jumping;
+// specials need a full super meter. The `extra` object carries the
+// flags that only some moves have.
+function mv(label, range, damage, startup, active, recover, hitstop, knockback, hitstun, blockstun, height, arc, extra) {
+  const m = { label, range, damage, startup, active, recover, hitstop, knockback, hitstun, blockstun, height, arc };
+  if (extra) Object.assign(m, extra);
+  return m;
+}
+
 export const MOVES = {
-  jab: {
-    label: 'Jab',
-    range: 96,
-    damage: 6,
-    startup: 5,
-    active: 3,
-    recover: 9,
-    hitstop: 3,
-    knockback: 2.6,
-    hitstun: 13,
-    blockstun: 7,
-    height: 'mid',
-    arc: 0.5,
-  },
-  heavy: {
-    label: 'Heavy',
-    range: 150,
-    damage: 14,
-    startup: 14,
-    active: 4,
-    recover: 20,
-    hitstop: 7,
-    knockback: 7,
-    hitstun: 22,
-    blockstun: 12,
-    height: 'mid',
-    arc: 0.75,
-    shakesPlank: true,
-  },
-  sweep: {
-    label: 'Sweep',
-    range: 112,
-    damage: 9,
-    startup: 9,
-    active: 4,
-    recover: 15,
-    hitstop: 4,
-    knockback: 4,
-    hitstun: 17,
-    blockstun: 9,
-    height: 'low',
-    arc: 0.4,
-    beatsBlock: true,
-  },
-  airJab: {
-    label: 'Air Jab',
-    range: 92,
-    damage: 7,
-    startup: 4,
-    active: 4,
-    recover: 8,
-    hitstop: 3,
-    knockback: 2.5,
-    hitstun: 14,
-    blockstun: 7,
-    height: 'mid',
-    arc: 0.5,
-    air: true,
-  },
-  airHeavy: {
-    label: 'Air Slam',
-    range: 130,
-    damage: 16,
-    startup: 10,
-    active: 5,
-    recover: 18,
-    hitstop: 8,
-    knockback: 8,
-    hitstun: 24,
-    blockstun: 12,
-    height: 'mid',
-    arc: 0.7,
-    air: true,
-    shakesPlank: true,
-    knockdown: true,
-  },
-  specialBara: {
-    label: 'Furnace Uppercut',
-    range: 120,
-    damage: 24,
-    startup: 12,
-    active: 6,
-    recover: 24,
-    hitstop: 10,
-    knockback: 9,
-    hitstun: 30,
-    blockstun: 16,
-    height: 'mid',
-    arc: 0.9,
-    special: true,
-    launcher: true,
-    shakesPlanks: 2,
-  },
-  specialSena: {
-    label: 'Storm Cyclone',
-    range: 118,
-    damage: 20,
-    startup: 9,
-    active: 8,
-    recover: 20,
-    hitstop: 6,
-    knockback: 7,
-    hitstun: 26,
-    blockstun: 12,
-    height: 'mid',
-    arc: 0.9,
-    special: true,
-    lunge: 9,
-    knockdown: true,
-  },
+  jab: mv('Jab', 96, 6, 5, 3, 9, 3, 2.6, 13, 7, 'mid', 0.5),
+  heavy: mv('Heavy', 150, 14, 14, 4, 20, 7, 7, 22, 12, 'mid', 0.75, { shakesPlank: true }),
+  sweep: mv('Sweep', 112, 9, 9, 4, 15, 4, 4, 17, 9, 'low', 0.4, { beatsBlock: true }),
+  airJab: mv('Air Jab', 92, 7, 4, 4, 8, 3, 2.5, 14, 7, 'mid', 0.5, { air: true }),
+  airHeavy: mv('Air Slam', 130, 16, 10, 5, 18, 8, 8, 24, 12, 'mid', 0.7, { air: true, shakesPlank: true, knockdown: true }),
+  specialBara: mv('Furnace Uppercut', 120, 24, 12, 6, 24, 10, 9, 30, 16, 'mid', 0.9, { special: true, launcher: true, shakesPlanks: 2 }),
+  specialSena: mv('Storm Cyclone', 118, 20, 9, 8, 20, 6, 7, 26, 12, 'mid', 0.9, { special: true, lunge: 9, knockdown: true }),
 };
 
-export const CHIP_DAMAGE = 1;
-// Meter gained on each event; a special costs a full bar. Gains are tuned
-// so a fighter who lands ~8 blows in a round earns a special in that round.
-export const METER_ON_HIT = 12;
-export const METER_ON_TAKING_HIT = 7;
-export const METER_ON_BLOCK = 5;
+// One fighter's look and feel: colours, which special they own, how
+// broad and how quick they are. Bara is the wide ember brawler with the
+// launching uppercut; Sena is the slim storm dancer with the lunging
+// cyclone that knocks down.
+function fd(id, name, title, body, bodyDark, trim, glow, skin, accent, special, specialName, bulk, walkSpeed, blurb) {
+  return { id, name, title, body, bodyDark, trim, glow, skin, accent, special, specialName, bulk, walkSpeed, blurb };
+}
 
 export const FIGHTER_DEFS = {
-  bara: {
-    id: 'bara',
-    name: 'BARA',
-    title: 'Ember Brawler',
-    body: '#e8501a',
-    bodyDark: '#a82e08',
-    trim: '#ffb347',
-    glow: '#ff7a2a',
-    skin: '#f2c184',
-    accent: '#ffd23e',
-    special: 'specialBara',
-    specialName: 'FURNACE UPPERCUT',
-    bulk: 1.12,
-    walkSpeed: 1.0,
-    blurb: 'Fists like furnace coals.',
-  },
-  sena: {
-    id: 'sena',
-    name: 'SENA',
-    title: 'Storm Dancer',
-    body: '#0f8f9e',
-    bodyDark: '#07525e',
-    trim: '#7fe7f2',
-    glow: '#37c8e0',
-    skin: '#e8c39a',
-    accent: '#b8f3ff',
-    special: 'specialSena',
-    specialName: 'STORM CYCLONE',
-    bulk: 0.94,
-    walkSpeed: 1.08,
-    blurb: 'Fast as the storm wind.',
-  },
+  bara: fd('bara', 'BARA', 'Ember Brawler', '#e8501a', '#a82e08', '#ffb347', '#ff7a2a', '#f2c184', '#ffd23e', 'specialBara', 'FURNACE UPPERCUT', 1.12, 1.0, 'Fists like furnace coals.'),
+  sena: fd('sena', 'SENA', 'Storm Dancer', '#0f8f9e', '#07525e', '#7fe7f2', '#37c8e0', '#e8c39a', '#b8f3ff', 'specialSena', 'STORM CYCLONE', 0.94, 1.08, 'Fast as the storm wind.'),
 };
 
+// The control table shown on the title screen (also exposed on
+// window.__controls). Each row is [action, keys]. The `pair` helper
+// keeps the rows as plain arrays while varying how they are written.
+const pair = (a, b) => [a, b];
 export const CONTROLS = {
   p1: [
-    ['Move', 'A / D'],
+    pair('Move', 'A / D'),
     ['Jump', 'W'],
-    ['Block', 'S (hold)'],
+    pair('Block', 'S (hold)'),
     ['Jab', 'F'],
-    ['Heavy', 'G'],
+    pair('Heavy', 'G'),
     ['Sweep', 'H'],
-    ['Special', 'T (full meter)'],
+    pair('Special', 'T (full meter)'),
     ['Dash', 'Double-tap A / D'],
   ],
   p2: [
-    ['Move', 'Left / Right'],
+    pair('Move', 'Left / Right'),
     ['Jump', 'Up'],
-    ['Block', 'Down (hold)'],
+    pair('Block', 'Down (hold)'),
     ['Jab', ','],
-    ['Heavy', '.'],
+    pair('Heavy', '.'),
     ['Sweep', '/'],
-    ['Special', 'L (full meter)'],
+    pair('Special', 'L (full meter)'),
     ['Dash', 'Double-tap Left / Right'],
   ],
 };
